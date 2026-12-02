@@ -1,16 +1,25 @@
-# Workstation edition v0.1
+# Stealth RS workstation edition
 
-This is an independent personal workstation variant based on [Omarchy](https://github.com/omacom/omarchy). Keep its MIT license and attribution intact. The fork's `quattro` branch tracks upstream; keep edition changes small and isolated on `workstation-v0.1`. This branch is a starting point, not a release.
+Independent Omarchy variant for an MSI Stealth laptop. Windows stays on its existing NVMe; Omarchy goes on a separate NVMe with its own EFI system partition. Keep the default `quattro` branch clean. This feature branch is not a bootable release and has not been tested on the target laptop.
 
-## First target
+## What v0.1 includes
 
-Start with an x86_64 test VM, then the AMD Beelink GTR6. Do not replace the Beelink's existing installation to test the first build. Leave the upstream kernel, Hyprland session, bootloader, disk encryption and package signature checks unchanged.
+- **RS Graphite:** original graphite, carbon and red artwork and an Omarchy palette. No manufacturer artwork, branding assets or affiliation.
+- **Opt-in workflow:** launchers for Jarvis Command, Hermes Console and the local model gateway. Endpoints are unset until configured privately. No account sign-ins, network enrollment, NAS mounts, host bindings or external model fallback are installed.
+- **No default hardware tuning yet.** Measure idle draw and thermals on the actual Stealth. Prefer integrated graphics on battery and discrete offload on AC if supported and tested. Leave panel mode, MUX, firmware and vendor fan settings unchanged until we have SKU-specific evidence.
 
-Proposed first feature: an optional workstation profile for local development and AI. Start with a small package manifest and a read-only setup preview. Add user-level shortcuts and configuration only after the package/source list is agreed. Tailscale enrollment, NAS mounts and local model endpoints stay opt-in and configured after install. Never commit hostnames, IPs, credentials, work data or private infrastructure configuration to this public fork. No services should be exposed or auto-enrolled by the profile.
+## Start from the existing Omarchy setup
 
-## Build and acceptance
+Use the current Omarchy machine as a *configuration donor*, not as a raw cloned disk. Preserve it unchanged. Run `bash editions/stealth-rs/profile/donor-inventory.sh` on the donor for a read-only, local package inventory. Keep the output private. Privately inventory the installed release, explicitly installed packages, theme, workspace and keybind choices, and app launchers. Port only reviewed, portable settings into a clean install. Reinstall packages for the MSI and enter site settings on the laptop after installation. Keep a separate private backup of the donor if desired. Do not publish or migrate credentials, keyrings, browser sessions, Wi-Fi/Tailscale state, machine IDs, SSH keys, disk encryption metadata, hostnames, internal URLs or work files. Do not run the donor kernel or copy hardware-specific files as a starting point for MSI support.
 
-1. Record the exact runtime, ISO-builder and packaging commits used. Use the [upstream ISO builder](https://github.com/omacom/omarchy-iso) and its documented `--local-source` path with a sibling packaging checkout. The default builder installs upstream mirrored packages and does not prove this fork made it into the ISO. Verify the runtime provenance inside the resulting image.
-2. Build on a disposable Linux worker without personal credentials, private mounts or physical drive passthrough. Review the builder before running it: the pinned builder container runs privileged.
-3. Run the upstream ISO unit tests and boot the image in an x86_64 UEFI VM with a blank disposable virtual disk. Verify live boot, install, reboot, login, networking, Hyprland session and the profile's opt-in behavior. Repeat profile application and confirm no duplicate or unexpected changes. Keep logs and a SHA-256 checksum of the image.
-4. Rehearse a compatible upstream update and a VM rollback before any hardware test. For Beelink testing, use a separate drive or a backed-up and explicitly selected target. Physical installation, publication of binaries and a custom update channel are separate decisions.
+## Test the opt-in profile
+
+Run `python3 editions/stealth-rs/profile/workstation.py preview` in a disposable Omarchy VM. This is the default and writes nothing. Then use `install` to create the theme and desktop launchers in that VM user’s home. It refuses to overwrite existing files, installs no packages and does not select the theme automatically. Select RS Graphite from the Omarchy theme menu. Set approved endpoints in `~/.config/stealth-rs/endpoints.json`; use HTTPS or local loopback HTTP without credentials, tokens, queries or fragments. Leave unneeded entries blank. Run with dummy endpoints first. For rollback, select the previous theme, then remove only the edition-owned files listed by `preview` and the three `stealth-rs-*.desktop` entries. Back up any endpoint edits privately first.
+
+## Dual-NVMe ship gates
+
+1. Confirm exact MSI SKU, BIOS version, display adapters, and two usable NVMe slots in [MSI's specifications](https://www.msi.com/). Confirm Windows boot mode, Secure Boot, BitLocker, and storage/VMD mode. The owner must know where their Windows recovery key is stored; never paste it in chat. No BIOS, TPM, encryption or boot-order changes to discover compatibility.
+2. Build from pinned [runtime](https://github.com/omacom/omarchy), [ISO](https://github.com/omacom/omarchy-iso) and packaging commits using the builder's documented local-source path on a disposable credential-free host. Confirm the image actually contains the fork rather than stock mirrored packages. Do not enable custom updates or publish binaries yet.
+3. Test with UEFI, two disposable VM disks and a Windows-style EFI sentinel on the non-target disk. Verify the non-target disk is unchanged; validate Linux cold/warm boot, unlock, update/reboot and rollback. For faster profile-only checks, the [stock test VM](https://github.com/omacom/omarchy-iso/blob/quattro/docs/vm-images.md) can be used in isolation with dummy settings, but does not validate our ISO.
+4. Live-boot on the Stealth without installing. Check display scaling/refresh, Wi‑Fi, Bluetooth, audio, webcam, lid/suspend/resume, keyboard backlight, touchpad, external display/dock and hybrid graphics. Record AC/battery behavior before tuning.
+5. Before a physical install, verify backups and confirm the Linux target by model and capacity in person, never merely by `nvme0n1` order. Use the stock partitioner on that disk only. Do not share or change the Windows EFI partition, disable BitLocker, clear TPM, switch VMD or change Secure Boot as a shortcut. Prove independently bootable drives and use MSI’s [F11 boot menu](https://www.msi.com/support/technical_details/NB_OS_USB_Device_Detection) first. Whether the Windows drive can safely be isolated during installation depends on the model and is a separate decision.
