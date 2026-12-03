@@ -58,7 +58,7 @@ jobs:
           python3 omarchy/editions/stealth-rs/build/prototype-package.py stage omarchy-pkgs
           git -C omarchy-pkgs diff --check
           cd omarchy-iso
-          ./bin/omarchy-iso-make --fast --local-source ../omarchy ../omarchy-pkgs
+          ./bin/omarchy-iso-make --fast --no-boot-offer --local-source ../omarchy ../omarchy-pkgs
       - name: Check the RS package inside the built ISO
         shell: bash
         run: |
