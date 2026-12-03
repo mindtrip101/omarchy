@@ -12,6 +12,8 @@ import subprocess
 import tempfile
 from urllib.parse import urlsplit
 
+VERSION = "0.2.0"
+
 SERVICES = {
     "home-assistant": ("Home Assistant", "Home", "Automations and device status"),
     "solar": ("Solar Assistant", "Home", "Solar production, batteries and loads"),
@@ -191,12 +193,14 @@ def render(home):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("command", choices=("preview", "install", "render", "open", "set", "launch"), default="preview", nargs="?")
+    p.add_argument("command", choices=("preview", "install", "render", "open", "set", "launch", "version"), default="preview", nargs="?")
     p.add_argument("service", choices=SERVICES, nargs="?")
     a = p.parse_args()
     home = Path.home()
     try:
-        if a.command == "install":
+        if a.command == "version":
+            print(VERSION)
+        elif a.command == "install":
             install(home)
         elif a.command == "preview":
             for path in paths(home):
