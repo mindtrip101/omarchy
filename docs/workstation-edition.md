@@ -32,7 +32,7 @@ Staging refuses a changed upstream recipe. It adds only allowlisted files, a Pyt
 
 On a fresh disposable VM install from the actual ISO, check `pacman -Qo /usr/share/stealth-rs/profile/workstation.py`. As the VM user, test `python3 /usr/share/stealth-rs/profile/workstation.py preview` and then `install` with dummy settings. Reboot, check both backgrounds and all three launchers, then test the normal update path in a throwaway VM snapshot and recheck the packaged files separately from the per-user copies. A stock package update can remove the prototype payload; do not pin upstream security updates or release this as an update channel. If that happens, resolve package ownership before any distribution. No built ISO or VM result is implied by this source recipe.
 
-The [December 3 prototype build](https://github.com/mindtrip101/omarchy/actions/runs/47053682034) passed all six RS file checks and the sealed-root checksum. The 7,226,619,904-byte ISO was not retained as a public download. This does not verify UEFI boot, installation, Secure Boot, or the MSI hardware.
+The [December 3 prototype build](https://github.com/mindtrip101/omarchy/actions/runs/47053682034) passed all six RS file checks and the sealed-root checksum. The 7,226,619,904-byte ISO was not retained as a public download. A [second verified build](https://github.com/mindtrip101/omarchy/actions/runs/47113006642) reached the installer greeting in an offline, diskless KVM guest with ordinary UEFI. No binary was published. Installation, standalone boot, Secure Boot, and MSI hardware remain untested.
 
 ## Confirmed MSI Stealth 16 A13VG-236US target
 
