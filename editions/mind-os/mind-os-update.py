@@ -111,10 +111,16 @@ def record(home, data):
 def actual(home):
     return {k: read(path(home, k)) for k in MODES}
 
+def permission(home, key):
+    mode = stat.S_IMODE(path(home, key).stat().st_mode)
+    if mode == MODES[key] or (MODES[key] == 0o644 and mode == 0o600):
+        return mode
+    return None
+
 def check(home, before):
     current = actual(home)
     conflicts = sorted(k for k in MODES if current[k] != before[k]
-                       or stat.S_IMODE(path(home, k).stat().st_mode) != MODES[k])
+                       or permission(home, k) is None)
     if conflicts:
         raise ValueError("Locally changed files; nothing changed:\n" + "\n".join(conflicts))
 
@@ -158,7 +164,10 @@ def apply(home, source, expect):
     for key in changed:
         if read(path(home, key)) != before[key]:
             raise ValueError("A file changed during apply; inspect and use rollback.")
-        replace(path(home, key), after[key], MODES[key])
+        mode = permission(home, key)
+        if mode is None:
+            raise ValueError("File permissions changed during apply.")
+        replace(path(home, key), after[key], mode)
     check(home, after)
     tx["phase"] = "ready"
     record(home, tx)
@@ -173,7 +182,7 @@ def rollback(home):
         raise ValueError("Rollback checkpoint hashes do not match.")
     found = actual(home)
     conflicts = [k for k in MODES if found[k] not in (old[k], new[k])
-                 or stat.S_IMODE(path(home, k).stat().st_mode) != MODES[k]]
+                 or permission(home, k) is None]
     if conflicts:
         raise ValueError("Rollback would replace local edits:\n" + "\n".join(conflicts))
     tx["phase"] = "rolling-back"
@@ -182,7 +191,10 @@ def rollback(home):
         if found[key] != old[key]:
             if read(path(home, key)) != found[key]:
                 raise ValueError("File changed during rollback; inspect before retry.")
-            replace(path(home, key), old[key], MODES[key])
+            mode = permission(home, key)
+            if mode is None:
+                raise ValueError("File permissions changed during rollback.")
+            replace(path(home, key), old[key], mode)
     check(home, old)
     record(home, {"phase": "ready", "current": tx["previous"]})
     print(f"Restored Mind OS {tx['previous']['version']}.")
