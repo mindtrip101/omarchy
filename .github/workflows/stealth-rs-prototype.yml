@@ -59,21 +59,52 @@ jobs:
           git -C omarchy-pkgs diff --check
           cd omarchy-iso
           ./bin/omarchy-iso-make --fast --no-boot-offer --local-source ../omarchy ../omarchy-pkgs
-      - name: Check the RS package inside the built ISO
+      - name: Check the RS payload in the ISO install image
         shell: bash
         run: |
           shopt -s nullglob
           images=(omarchy-iso/release/*.iso)
-          (( ${#images[@]} == 1 ))
+          if (( ${#images[@]} != 1 )); then
+            echo "::error::Expected exactly one ISO, got ${#images[@]}"
+            exit 1
+          fi
           image=${images[0]}
           sha256sum "$image" | tee -a "$GITHUB_STEP_SUMMARY"
           bsdtar -tf "$image" > "$RUNNER_TEMP/iso-index"
-          mapfile -t roots < <(grep -E '(^|/)airootfs\.sfs$' "$RUNNER_TEMP/iso-index")
-          (( ${#roots[@]} == 1 ))
-          bsdtar -xOf "$image" "${roots[0]}" > "$RUNNER_TEMP/stealth-live.sfs"
-          unsquashfs -ls "$RUNNER_TEMP/stealth-live.sfs" > "$RUNNER_TEMP/live-index"
-          mapfile -t pkgs < <(grep -E '^squashfs-root/var/cache/omarchy/mirror/offline/omarchy-dev-[0-9][^/]*\.pkg\.tar\.zst$' "$RUNNER_TEMP/live-index")
-          (( ${#pkgs[@]} == 1 ))
-          unsquashfs -cat "$RUNNER_TEMP/stealth-live.sfs" "${pkgs[0]#squashfs-root/}" > "$RUNNER_TEMP/stealth-runtime.pkg.tar.zst"
-          python3 omarchy/editions/stealth-rs/build/prototype-package.py verify "$RUNNER_TEMP/stealth-runtime.pkg.tar.zst" | tee -a "$GITHUB_STEP_SUMMARY"
+          mapfile -t roots < <(grep -E '(^|/)omarchy-root\.sfs$' "$RUNNER_TEMP/iso-index")
+          if (( ${#roots[@]} != 1 )); then
+            echo "::error::Expected the target root SquashFS inside the ISO"
+            exit 1
+          fi
+          # The live offline mirror omits packages already baked into the
+          # install root. Inspect that root directly, without booting it.
+          bsdtar -xOf "$image" "${roots[0]}" > "$RUNNER_TEMP/stealth-target.sfs"
+          target_dir=$(mktemp -d "$RUNNER_TEMP/stealth-root.XXXXXX")
+          unsquashfs -cat "$RUNNER_TEMP/stealth-target.sfs" omarchy-root.img > "$target_dir/disk.img"
+          mkdir "$target_dir/mount"
+          sudo mount -t btrfs -o loop,ro,nologreplay,nosuid,nodev,noexec,subvol=omarchy-root \
+            "$target_dir/disk.img" "$target_dir/mount"
+          trap 'sudo umount "$target_dir/mount"' EXIT
+          python3 - "$target_dir/mount" <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import runpy
+          import stat
+          import sys
+          from pathlib import Path
+
+          root = Path(sys.argv[1])
+          recipe = runpy.run_path("omarchy/editions/stealth-rs/build/prototype-package.py")
+          records = list((root / "var/lib/pacman/local").glob("omarchy-dev-*-1.1/desc"))
+          if len(records) != 1 or "%NAME%\nomarchy-dev\n" not in records[0].read_text():
+              raise SystemExit("Missing the prototype runtime package in the target pacman database")
+          db_files = records[0].with_name("files").read_text().splitlines()
+          for name, mode in recipe["FILES"].items():
+              install_path = recipe["PREFIX"] + name
+              target = root / install_path
+              source = recipe["SOURCE"] / name
+              if install_path not in db_files or not stat.S_ISREG(target.lstat().st_mode):
+                  raise SystemExit(f"Missing or not owned by the prototype runtime: {name}")
+              if stat.S_IMODE(target.stat().st_mode) != mode or target.read_bytes() != source.read_bytes():
+                  raise SystemExit(f"Mode or contents differ from the fork: {name}")
+          print(f"Verified {len(recipe['FILES'])} package-owned Stealth RS files in the ISO's install image.")
+          PY
           echo 'Prototype only: ISO was not published; VM and MSI boot remain separate checks.' >> "$GITHUB_STEP_SUMMARY"
