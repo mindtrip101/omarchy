@@ -16,6 +16,22 @@ Use the current Omarchy machine as a *configuration donor*, not as a raw cloned 
 
 Run `python3 editions/stealth-rs/profile/workstation.py preview` in a disposable Omarchy VM. This is the default and writes nothing. Then use `install` to create the theme and desktop launchers in that VM user’s home. It refuses to overwrite existing files, installs no packages and does not select the theme automatically. Select RS Graphite from the Omarchy theme menu. Set approved endpoints in `~/.config/stealth-rs/endpoints.json`; use HTTPS or local loopback HTTP without credentials, tokens, queries or fragments. Leave unneeded entries blank. Run with dummy endpoints first. For rollback, select the previous theme, then remove only the edition-owned files listed by `preview` and the three `stealth-rs-*.desktop` entries. Back up any endpoint edits privately first.
 
+## Package the prototype into a local ISO
+
+Stock local-source recipes omit `editions/`. For this prototype, the x86_64 local-source runtime recipe carries the reviewed RS payload separately under `/usr/share/stealth-rs`. This preserves the relative paths between the profile and theme and avoids upstream's standard wallpaper split. It does not activate the profile or change shared desktop settings.
+
+On a disposable, credential-free build host, pin the runtime to the fork commit under test, the [ISO recipe to b9a1475](https://github.com/omacom/omarchy-iso/tree/b9a147515702dc0a2121f129ce419fc955114398), and [packaging to 8f7dfcd](https://github.com/omacom/omarchy-pkgs/tree/8f7dfcd6be4ab791a6790041ae55fa31f5a71ceb). With the sibling checkouts named `omarchy`, `omarchy-iso` and `omarchy-pkgs`, stage the recipe and inspect its diff before invoking the builder:
+
+```bash
+python3 omarchy/editions/stealth-rs/build/prototype-package.py stage omarchy-pkgs
+git -C omarchy-pkgs diff -- pkgbuilds/omarchy-dev/PKGBUILD
+(cd omarchy-iso && ./bin/omarchy-iso-make --local-source ../omarchy ../omarchy-pkgs)
+```
+
+Staging refuses a changed upstream recipe. It adds only allowlisted files, a Python dependency and a prototype package release suffix. On the produced local `omarchy-dev` package archive, run `python3 omarchy/editions/stealth-rs/build/prototype-package.py verify /path/to/omarchy-dev-*.pkg.tar.zst` with the actual single package path. It checks archive membership, modes and file bytes against the supplied runtime checkout without extracting to disk. A missing payload fails verification even if the build looked successful.
+
+On a fresh disposable VM install from the actual ISO, check `pacman -Qo /usr/share/stealth-rs/profile/workstation.py`. As the VM user, test `python3 /usr/share/stealth-rs/profile/workstation.py preview` and then `install` with dummy settings. Reboot, check both backgrounds and all three launchers, then test the normal update path in a throwaway VM snapshot and recheck the packaged files separately from the per-user copies. A stock package update can remove the prototype payload; do not pin upstream security updates or release this as an update channel. If that happens, resolve package ownership before any distribution. No built ISO or VM result is implied by this source recipe.
+
 ## MSI A13VG reference hardware
 
 The [A13VG chassis specification](https://www.msi.com/Laptop/Stealth-16-Mercedes-AMG-Motorsport-A13VX/Specification) lists two PCIe Gen4 M.2 NVMe slots. The [US A13VG-236 specification](https://storage-asset.msi.com/excelSku/us/nb/Stealth%2016%20MercedesAMG%20A13VG-236.pdf) lists an Intel i9-13900H, RTX 4070 Laptop GPU, 3840×2400 OLED panel, and 2 TB NVMe as shipped. Confirm the actual SKU, slot occupancy, firmware settings and display routing on the test machine. Use this SKU as a reference, not a claim that every Stealth has two slots. Add 16:10 scaling, Intel/NVIDIA offload, both USB-C display routes and HDMI to hardware acceptance.
