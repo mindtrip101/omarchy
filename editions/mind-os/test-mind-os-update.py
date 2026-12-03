@@ -79,6 +79,17 @@ class Check(unittest.TestCase):
         self.assertIn(b"# my edit", theme.read_bytes())
         self.assert_private()
 
+    def test_owner_only_install_permissions_preserved(self):
+        for key, nominal in UP["MODES"].items():
+            if nominal == 0o644:
+                (self.h / key).chmod(0o600)
+        self.up("apply")
+        self.up("rollback")
+        for key, nominal in UP["MODES"].items():
+            self.assertEqual((self.h / key).stat().st_mode & 0o777,
+                             0o600 if nominal == 0o644 else nominal)
+        self.assert_private()
+
     def test_symlink_refused(self):
         target = self.h / UP["THEME"]
         target.unlink()
