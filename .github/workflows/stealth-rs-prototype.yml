@@ -5,6 +5,7 @@ on:
     paths:
       - .github/workflows/stealth-rs-prototype.yml
       - editions/stealth-rs/**
+      - test/stealth-rs-uefi-smoke.py
   workflow_dispatch:
 
 permissions:
@@ -50,7 +51,7 @@ jobs:
           available_kib=$(df -Pk . | awk 'NR == 2 {print $4}')
           (( available_kib >= 40 * 1024 * 1024 )) || { echo "ISO builder needs 40 GiB free"; exit 1; }
           sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends libarchive-tools squashfs-tools zstd
+          sudo apt-get install -y -qq --no-install-recommends libarchive-tools zstd qemu-system-x86 ovmf tesseract-ocr
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
       - name: Build local-source x86_64 ISO
         shell: bash
@@ -124,4 +125,12 @@ jobs:
           actual=$(bsdtar -xOf "$image" "$root" | sha256sum)
           [[ ${actual%% *} == "$expected" ]]
           echo 'Sealed target root inside ISO matches the verified build output.' | tee -a "$GITHUB_STEP_SUMMARY"
-          echo 'Prototype only: ISO was not published; VM and MSI boot remain separate checks.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Prototype ISO is not published; independent disk and MSI tests remain separate.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Boot this ISO to the installer in a diskless UEFI VM
+        timeout-minutes: 16
+        shell: bash
+        run: |
+          shopt -s nullglob
+          images=(omarchy-iso/release/*.iso)
+          (( ${#images[@]} == 1 ))
+          python3 omarchy/test/stealth-rs-uefi-smoke.py "${images[0]}" | tee -a "$GITHUB_STEP_SUMMARY"
