@@ -32,9 +32,19 @@ Staging refuses a changed upstream recipe. It adds only allowlisted files, a Pyt
 
 On a fresh disposable VM install from the actual ISO, check `pacman -Qo /usr/share/stealth-rs/profile/workstation.py`. As the VM user, test `python3 /usr/share/stealth-rs/profile/workstation.py preview` and then `install` with dummy settings. Reboot, check both backgrounds and all three launchers, then test the normal update path in a throwaway VM snapshot and recheck the packaged files separately from the per-user copies. A stock package update can remove the prototype payload; do not pin upstream security updates or release this as an update channel. If that happens, resolve package ownership before any distribution. No built ISO or VM result is implied by this source recipe.
 
-## MSI A13VG reference hardware
+## Confirmed MSI Stealth 16 A13VG-236US target
 
-The [A13VG chassis specification](https://www.msi.com/Laptop/Stealth-16-Mercedes-AMG-Motorsport-A13VX/Specification) lists two PCIe Gen4 M.2 NVMe slots. The [US A13VG-236 specification](https://storage-asset.msi.com/excelSku/us/nb/Stealth%2016%20MercedesAMG%20A13VG-236.pdf) lists an Intel i9-13900H, RTX 4070 Laptop GPU, 3840×2400 OLED panel, and 2 TB NVMe as shipped. Confirm the actual SKU, slot occupancy, firmware settings and display routing on the test machine. Use this SKU as a reference, not a claim that every Stealth has two slots. Add 16:10 scaling, Intel/NVIDIA offload, both USB-C display routes and HDMI to hardware acceptance.
+The [A13VG chassis specification](https://www.msi.com/Laptop/Stealth-16-Mercedes-AMG-Motorsport-A13VX/Specification) lists two PCIe Gen4 M.2 NVMe slots. The [US A13VG-236 specification](https://storage-asset.msi.com/excelSku/us/nb/Stealth%2016%20MercedesAMG%20A13VG-236.pdf) lists an Intel i9-13900H, RTX 4070 Laptop GPU, 3840×2400 OLED panel, and 2 TB NVMe as shipped. The A13VG-236US is the chosen target. Slot occupancy, firmware settings and display routing on the actual laptop still need to be verified. Two supported slots do not establish that the second is empty. Add 16:10 scaling, Intel/NVIDIA offload, both USB-C display routes and HDMI to hardware acceptance.
+
+## Read-only Windows baseline
+
+On the MSI, unplug external storage before taking inventory. In Windows PowerShell, run:
+
+```powershell
+Get-Disk | Format-Table Number,FriendlyName,BusType,Size,IsBoot,IsSystem
+```
+
+[Get-Disk](https://learn.microsoft.com/en-us/powershell/module/storage/get-disk) reports drives visible to Windows. Confirm that both the running Windows system and its EFI boot files are on the expected Windows disk before planning an independent Linux install. A second detected drive is not presumed blank or available; a single row does not prove a physically vacant slot. If Windows or the firmware obscures the layout, stop and reconcile it rather than changing storage mode. Get the exact disk serials for later matching separately and keep them local. Use `msinfo32` to read BIOS Mode and Secure Boot State; check Device Encryption or BitLocker status separately. Do not export recovery keys or change any settings.
 
 ## Disk-selector safety gap
 
@@ -42,8 +52,8 @@ The [current upstream picker](https://github.com/omacom/omarchy-iso/blob/quattro
 
 ## Dual-NVMe ship gates
 
-1. Confirm exact MSI SKU, BIOS version, display adapters, and two usable NVMe slots in [MSI's specifications](https://www.msi.com/). Confirm Windows boot mode, Secure Boot, BitLocker, and storage/VMD mode. The owner must know where their Windows recovery key is stored; never paste it in chat. No BIOS, TPM, encryption or boot-order changes to discover compatibility.
+1. Verify actual drive occupancy, BIOS version and display adapters on the confirmed MSI A13VG-236US. Confirm Windows boot mode, Secure Boot, BitLocker, and storage/VMD mode. The owner must know where their Windows recovery key is stored; never paste it in chat. No BIOS, TPM, encryption or boot-order changes to discover compatibility.
 2. Build from pinned [runtime](https://github.com/omacom/omarchy), [ISO](https://github.com/omacom/omarchy-iso) and packaging commits using the builder's documented local-source path on a disposable credential-free host. Confirm the image actually contains the fork rather than stock mirrored packages. Do not enable custom updates or publish binaries yet.
 3. Test with UEFI, two disposable VM disks and a Windows-style EFI sentinel on the non-target disk. Verify the non-target disk is unchanged; separately test booting the pinned ISO under Secure Boot with standard firmware keys and record the actual result; validate Linux cold/warm boot, unlock, update/reboot and rollback. For faster profile-only checks, the [stock test VM](https://github.com/omacom/omarchy-iso/blob/quattro/docs/vm-images.md) can be used in isolation with dummy settings, but does not validate our ISO.
 4. Live-boot on the Stealth without installing. Check display scaling/refresh, Wi‑Fi, Bluetooth, audio, webcam, lid/suspend/resume, keyboard backlight, touchpad, external display/dock and hybrid graphics. Record AC/battery behavior before tuning.
-5. Before a physical install, verify backups and confirm the Linux target by model and capacity in person, never merely by `nvme0n1` order. Use the stock partitioner on that disk only. Do not share or change the Windows EFI partition, disable BitLocker, clear TPM, switch VMD or change Secure Boot as a shortcut. Prove independently bootable drives and use MSI’s [F11 boot menu](https://www.msi.com/support/technical_details/NB_OS_USB_Device_Detection) first. Whether the Windows drive can safely be isolated during installation depends on the model and is a separate decision.
+5. Before a physical install, verify backups and confirm the Linux target by serial or WWN and cross-check model and capacity in person, never merely by `nvme0n1` order. Use the stock partitioner on that disk only. Do not share or change the Windows EFI partition, disable BitLocker, clear TPM, switch VMD or change Secure Boot as a shortcut. Prove independently bootable drives and use MSI’s [F11 boot menu](https://www.msi.com/support/technical_details/NB_OS_USB_Device_Detection) first. Whether the Windows drive can safely be isolated during installation depends on the model and is a separate decision.
