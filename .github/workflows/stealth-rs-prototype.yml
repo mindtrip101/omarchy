@@ -1,0 +1,79 @@
+name: Stealth RS prototype
+on:
+  push:
+    branches: [workstation-v0.1]
+    paths:
+      - .github/workflows/stealth-rs-prototype.yml
+      - editions/stealth-rs/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stealth-rs-prototype
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 105
+    steps:
+      - name: Check out fork runtime
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          path: omarchy
+      - name: Check out pinned ISO builder
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: omacom/omarchy-iso
+          ref: b9a147515702dc0a2121f129ce419fc955114398
+          submodules: recursive
+          persist-credentials: false
+          path: omarchy-iso
+      - name: Check out pinned packaging recipes
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: omacom/omarchy-pkgs
+          ref: 8f7dfcd6be4ab791a6790041ae55fa31f5a71ceb
+          persist-credentials: false
+          path: omarchy-pkgs
+      - name: Prepare disposable runner
+        shell: bash
+        run: |
+          # The pinned upstream build requires about 40 GB of free space.
+          for disposable in /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost; do
+            if [[ -d $disposable ]]; then sudo rm -rf -- "$disposable"; fi
+          done
+          df -h .
+          available_kib=$(df -Pk . | awk 'NR == 2 {print $4}')
+          (( available_kib >= 40 * 1024 * 1024 )) || { echo "ISO builder needs 40 GiB free"; exit 1; }
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libarchive-tools squashfs-tools zstd
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
+      - name: Build local-source x86_64 ISO
+        shell: bash
+        run: |
+          python3 omarchy/editions/stealth-rs/build/prototype-package.py stage omarchy-pkgs
+          git -C omarchy-pkgs diff --check
+          cd omarchy-iso
+          ./bin/omarchy-iso-make --fast --local-source ../omarchy ../omarchy-pkgs
+      - name: Check the RS package inside the built ISO
+        shell: bash
+        run: |
+          shopt -s nullglob
+          images=(omarchy-iso/release/*.iso)
+          (( ${#images[@]} == 1 ))
+          image=${images[0]}
+          sha256sum "$image" | tee -a "$GITHUB_STEP_SUMMARY"
+          bsdtar -tf "$image" > "$RUNNER_TEMP/iso-index"
+          mapfile -t roots < <(grep -E '(^|/)airootfs\.sfs$' "$RUNNER_TEMP/iso-index")
+          (( ${#roots[@]} == 1 ))
+          bsdtar -xOf "$image" "${roots[0]}" > "$RUNNER_TEMP/stealth-live.sfs"
+          unsquashfs -ls "$RUNNER_TEMP/stealth-live.sfs" > "$RUNNER_TEMP/live-index"
+          mapfile -t pkgs < <(grep -E '^squashfs-root/var/cache/omarchy/mirror/offline/omarchy-dev-[0-9][^/]*\.pkg\.tar\.zst$' "$RUNNER_TEMP/live-index")
+          (( ${#pkgs[@]} == 1 ))
+          unsquashfs -cat "$RUNNER_TEMP/stealth-live.sfs" "${pkgs[0]#squashfs-root/}" > "$RUNNER_TEMP/stealth-runtime.pkg.tar.zst"
+          python3 omarchy/editions/stealth-rs/build/prototype-package.py verify "$RUNNER_TEMP/stealth-runtime.pkg.tar.zst" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo 'Prototype only: ISO was not published; VM and MSI boot remain separate checks.' >> "$GITHUB_STEP_SUMMARY"
