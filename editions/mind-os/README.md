@@ -21,7 +21,7 @@ Mind OS updates are separate from `omarchy update`. Never rerun `install` agains
 For **v0.2.0**, get `mind-os-update.py` and `mind-os.py` from the same reviewed immutable Git commit. From that release directory, check the updater itself before executing it:
 
 ```sh
-printf '%s  %s\n' 2adb683d878cf0d68d3cb608b294c3abb26ffdaf2269cc52045b0d48f0b326ba mind-os-update.py | sha256sum -c -
+printf '%s  %s\n' b9552dd6e8cb4a88f8d2cceeff95bf2942d4b37111428e49a1b1b0623b8faf8c mind-os-update.py | sha256sum -c -
 release_sha=064f865bbcf8ef33a35e71c41f839f83d741a3a9261239b21ca2673787084626
 python3 mind-os-update.py preview --source mind-os.py --sha256 "$release_sha"
 # Read the preview first, then explicitly apply.
